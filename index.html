@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ISO 国コード・国旗 フラッシュカードクイズ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+<div class="max-w-4xl mx-auto p-4">
+  <h1 class="text-2xl font-bold text-gray-800 mb-1 text-center" role="heading" aria-level="1">ISO 国コード・国旗・首都クイズ</h1>
+  <p class="text-center text-gray-500 text-sm mb-5">主要50カ国の国旗・国名・首都・ISOコードを学習</p>
+
+  <!-- Tabs -->
+  <div class="flex gap-1 bg-gray-200 rounded-xl p-1 mb-5" role="tablist" aria-label="モード選択">
+    <button class="tab-btn flex-1 py-2 text-sm font-semibold rounded-lg bg-white shadow text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-400" role="tab" aria-selected="true" data-tab="search">検索・一覧</button>
+    <button class="tab-btn flex-1 py-2 text-sm font-semibold rounded-lg text-gray-500 hover:text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-400" role="tab" aria-selected="false" data-tab="quiz">フラッシュカードクイズ</button>
+  </div>
+
+  <!-- Search Tab -->
+  <div id="tab-search" role="tabpanel" aria-label="検索・一覧">
+    <div class="mb-4">
+      <input id="search-input" type="text" placeholder="国名・首都・ISOコード・国旗絵文字で検索..."
+        class="w-full border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+        aria-label="国を検索">
+    </div>
+    <div id="country-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" role="list" aria-label="国一覧"></div>
+    <div id="search-empty" class="text-center text-gray-400 py-10 hidden">該当する国が見つかりません</div>
+  </div>
+
+  <!-- Quiz Tab -->
+  <div id="tab-quiz" role="tabpanel" aria-label="フラッシュカードクイズ" class="hidden">
+    <div class="max-w-md mx-auto">
+      <div class="flex justify-between items-center mb-4">
+        <div class="text-sm text-gray-500">
+          問題 <span id="quiz-current">1</span> / <span id="quiz-total">0</span>
+        </div>
+        <div class="text-sm font-semibold">
+          正解: <span id="quiz-correct" class="text-green-600">0</span> /
+          不正解: <span id="quiz-wrong" class="text-red-500">0</span>
+        </div>
+      </div>
+
+      <!-- Progress bar -->
+      <div class="bg-gray-200 rounded-full h-2 mb-6">
+        <div id="quiz-progress-bar" class="bg-blue-500 h-2 rounded-full transition-all" style="width:0%"></div>
+      </div>
+
+      <!-- Card -->
+      <div id="quiz-card" class="bg-white rounded-2xl shadow-lg p-8 text-center min-h-56 flex flex-col items-center justify-center mb-5" role="region" aria-label="クイズカード" aria-live="polite">
+        <div id="quiz-flag" class="text-8xl mb-3" aria-hidden="true"></div>
+        <div id="quiz-question" class="text-lg font-semibold text-gray-700"></div>
+        <div id="quiz-hint" class="text-sm text-gray-400 mt-1"></div>
+      </div>
+
+      <!-- Options -->
+      <div id="quiz-options" class="grid grid-cols-2 gap-3 mb-4" role="group" aria-label="回答選択肢"></div>
+
+      <!-- Result -->
+      <div id="quiz-result" class="text-center text-lg font-bold mb-4 hidden" aria-live="assertive"></div>
+
+      <!-- Next -->
+      <button id="quiz-next-btn" class="hidden w-full bg-blue-600 text-white rounded-xl py-3 font-semibold hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-400" aria-label="次の問題へ">次の問題 →</button>
+      <button id="quiz-restart-btn" class="hidden w-full bg-green-600 text-white rounded-xl py-3 font-semibold hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-400 mt-2" aria-label="クイズをリスタート">もう一度挑戦</button>
+
+      <div id="quiz-final" class="hidden text-center py-6">
+        <div class="text-5xl mb-3" aria-hidden="true">🎉</div>
+        <div class="text-2xl font-bold text-gray-800 mb-2" id="quiz-final-score"></div>
+        <div class="text-gray-500 text-sm" id="quiz-final-msg"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+var COUNTRIES = [
+  {code:'JP',flag:'🇯🇵',name:'日本',nameEn:'Japan',capital:'東京',capitalEn:'Tokyo'},
+  {code:'US',flag:'🇺🇸',name:'アメリカ合衆国',nameEn:'United States',capital:'ワシントンD.C.',capitalEn:'Washington D.C.'},
+  {code:'GB',flag:'🇬🇧',name:'イギリス',nameEn:'United Kingdom',capital:'ロンドン',capitalEn:'London'},
+  {code:'FR',flag:'🇫🇷',name:'フランス',nameEn:'France',capital:'パリ',capitalEn:'Paris'},
+  {code:'DE',flag:'🇩🇪',name:'ドイツ',nameEn:'Germany',capital:'ベルリン',capitalEn:'Berlin'},
+  {code:'IT',flag:'🇮🇹',name:'イタリア',nameEn:'Italy',capital:'ローマ',capitalEn:'Rome'},
+  {code:'ES',flag:'🇪🇸',name:'スペイン',nameEn:'Spain',capital:'マドリード',capitalEn:'Madrid'},
+  {code:'CA',flag:'🇨🇦',name:'カナダ',nameEn:'Canada',capital:'オタワ',capitalEn:'Ottawa'},
+  {code:'AU',flag:'🇦🇺',name:'オーストラリア',nameEn:'Australia',capital:'キャンベラ',capitalEn:'Canberra'},
+  {code:'CN',flag:'🇨🇳',name:'中国',nameEn:'China',capital:'北京',capitalEn:'Beijing'},
+  {code:'KR',flag:'🇰🇷',name:'韓国',nameEn:'South Korea',capital:'ソウル',capitalEn:'Seoul'},
+  {code:'IN',flag:'🇮🇳',name:'インド',nameEn:'India',capital:'ニューデリー',capitalEn:'New Delhi'},
+  {code:'BR',flag:'🇧🇷',name:'ブラジル',nameEn:'Brazil',capital:'ブラジリア',capitalEn:'Brasilia'},
+  {code:'RU',flag:'🇷🇺',name:'ロシア',nameEn:'Russia',capital:'モスクワ',capitalEn:'Moscow'},
+  {code:'MX',flag:'🇲🇽',name:'メキシコ',nameEn:'Mexico',capital:'メキシコシティ',capitalEn:'Mexico City'},
+  {code:'ID',flag:'🇮🇩',name:'インドネシア',nameEn:'Indonesia',capital:'ジャカルタ',capitalEn:'Jakarta'},
+  {code:'TR',flag:'🇹🇷',name:'トルコ',nameEn:'Turkey',capital:'アンカラ',capitalEn:'Ankara'},
+  {code:'SA',flag:'🇸🇦',name:'サウジアラビア',nameEn:'Saudi Arabia',capital:'リヤド',capitalEn:'Riyadh'},
+  {code:'ZA',flag:'🇿🇦',name:'南アフリカ',nameEn:'South Africa',capital:'プレトリア',capitalEn:'Pretoria'},
+  {code:'AR',flag:'🇦🇷',name:'アルゼンチン',nameEn:'Argentina',capital:'ブエノスアイレス',capitalEn:'Buenos Aires'},
+  {code:'TH',flag:'🇹🇭',name:'タイ',nameEn:'Thailand',capital:'バンコク',capitalEn:'Bangkok'},
+  {code:'MY',flag:'🇲🇾',name:'マレーシア',nameEn:'Malaysia',capital:'クアラルンプール',capitalEn:'Kuala Lumpur'},
+  {code:'SG',flag:'🇸🇬',name:'シンガポール',nameEn:'Singapore',capital:'シンガポール',capitalEn:'Singapore'},
+  {code:'PH',flag:'🇵🇭',name:'フィリピン',nameEn:'Philippines',capital:'マニラ',capitalEn:'Manila'},
+  {code:'VN',flag:'🇻🇳',name:'ベトナム',nameEn:'Vietnam',capital:'ハノイ',capitalEn:'Hanoi'},
+  {code:'PK',flag:'🇵🇰',name:'パキスタン',nameEn:'Pakistan',capital:'イスラマバード',capitalEn:'Islamabad'},
+  {code:'NG',flag:'🇳🇬',name:'ナイジェリア',nameEn:'Nigeria',capital:'アブジャ',capitalEn:'Abuja'},
+  {code:'EG',flag:'🇪🇬',name:'エジプト',nameEn:'Egypt',capital:'カイロ',capitalEn:'Cairo'},
+  {code:'NL',flag:'🇳🇱',name:'オランダ',nameEn:'Netherlands',capital:'アムステルダム',capitalEn:'Amsterdam'},
+  {code:'CH',flag:'🇨🇭',name:'スイス',nameEn:'Switzerland',capital:'ベルン',capitalEn:'Bern'},
+  {code:'SE',flag:'🇸🇪',name:'スウェーデン',nameEn:'Sweden',capital:'ストックホルム',capitalEn:'Stockholm'},
+  {code:'NO',flag:'🇳🇴',name:'ノルウェー',nameEn:'Norway',capital:'オスロ',capitalEn:'Oslo'},
+  {code:'DK',flag:'🇩🇰',name:'デンマーク',nameEn:'Denmark',capital:'コペンハーゲン',capitalEn:'Copenhagen'},
+  {code:'FI',flag:'🇫🇮',name:'フィンランド',nameEn:'Finland',capital:'ヘルシンキ',capitalEn:'Helsinki'},
+  {code:'PL',flag:'🇵🇱',name:'ポーランド',nameEn:'Poland',capital:'ワルシャワ',capitalEn:'Warsaw'},
+  {code:'AT',flag:'🇦🇹',name:'オーストリア',nameEn:'Austria',capital:'ウィーン',capitalEn:'Vienna'},
+  {code:'BE',flag:'🇧🇪',name:'ベルギー',nameEn:'Belgium',capital:'ブリュッセル',capitalEn:'Brussels'},
+  {code:'PT',flag:'🇵🇹',name:'ポルトガル',nameEn:'Portugal',capital:'リスボン',capitalEn:'Lisbon'},
+  {code:'GR',flag:'🇬🇷',name:'ギリシャ',nameEn:'Greece',capital:'アテネ',capitalEn:'Athens'},
+  {code:'IL',flag:'🇮🇱',name:'イスラエル',nameEn:'Israel',capital:'エルサレム',capitalEn:'Jerusalem'},
+  {code:'IR',flag:'🇮🇷',name:'イラン',nameEn:'Iran',capital:'テヘラン',capitalEn:'Tehran'},
+  {code:'UA',flag:'🇺🇦',name:'ウクライナ',nameEn:'Ukraine',capital:'キーウ',capitalEn:'Kyiv'},
+  {code:'CL',flag:'🇨🇱',name:'チリ',nameEn:'Chile',capital:'サンティアゴ',capitalEn:'Santiago'},
+  {code:'CO',flag:'🇨🇴',name:'コロンビア',nameEn:'Colombia',capital:'ボゴタ',capitalEn:'Bogota'},
+  {code:'PE',flag:'🇵🇪',name:'ペルー',nameEn:'Peru',capital:'リマ',capitalEn:'Lima'},
+  {code:'NZ',flag:'🇳🇿',name:'ニュージーランド',nameEn:'New Zealand',capital:'ウェリントン',capitalEn:'Wellington'},
+  {code:'IE',flag:'🇮🇪',name:'アイルランド',nameEn:'Ireland',capital:'ダブリン',capitalEn:'Dublin'},
+  {code:'HU',flag:'🇭🇺',name:'ハンガリー',nameEn:'Hungary',capital:'ブダペスト',capitalEn:'Budapest'},
+  {code:'RO',flag:'🇷🇴',name:'ルーマニア',nameEn:'Romania',capital:'ブカレスト',capitalEn:'Bucharest'},
+  {code:'CZ',flag:'🇨🇿',name:'チェコ',nameEn:'Czechia',capital:'プラハ',capitalEn:'Prague'},
+  {code:'MA',flag:'🇲🇦',name:'モロッコ',nameEn:'Morocco',capital:'ラバト',capitalEn:'Rabat'}
+];
+
+// Search tab
+function renderGrid(list){
+  var g=document.getElementById('country-grid');
+  while(g.firstChild)g.removeChild(g.firstChild);
+  document.getElementById('search-empty').classList.toggle('hidden',list.length>0);
+  list.forEach(function(c){
+    var card=document.createElement('div');
+    card.setAttribute('role','listitem');
+    card.className='bg-white rounded-xl shadow p-3 text-center hover:shadow-md transition';
+    card.setAttribute('aria-label',c.flag+' '+c.name+' ('+c.code+') 首都: '+c.capital);
+    var flag=document.createElement('div');flag.className='text-4xl mb-1';flag.textContent=c.flag;flag.setAttribute('aria-hidden','true');
+    var code=document.createElement('div');code.className='text-xs font-mono font-bold text-blue-600 bg-blue-50 rounded px-1 inline-block mb-1';code.textContent=c.code;
+    var name=document.createElement('div');name.className='text-sm font-semibold text-gray-800 leading-tight';name.textContent=c.name;
+    var nameEn=document.createElement('div');nameEn.className='text-xs text-gray-400';nameEn.textContent=c.nameEn;
+    var cap=document.createElement('div');cap.className='text-xs text-gray-500 mt-1';
+    var capLabel=document.createTextNode('🏛 ');cap.appendChild(capLabel);
+    var capText=document.createTextNode(c.capital);cap.appendChild(capText);
+    card.appendChild(flag);card.appendChild(code);card.appendChild(name);card.appendChild(nameEn);card.appendChild(cap);
+    g.appendChild(card);
+  });
+}
+
+document.getElementById('search-input').addEventListener('input',function(){
+  var q=this.value.trim().toLowerCase();
+  if(!q){renderGrid(COUNTRIES);return;}
+  var filtered=COUNTRIES.filter(function(c){
+    return c.name.includes(q)||c.nameEn.toLowerCase().includes(q)||c.code.toLowerCase().includes(q)||c.capital.includes(q)||c.capitalEn.toLowerCase().includes(q)||c.flag.includes(q);
+  });
+  renderGrid(filtered);
+});
+
+// Quiz
+var quizList=[],quizIdx=0,quizCorrectCount=0,quizWrongCount=0,answered=false;
+
+function shuffle(arr){var a=arr.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+
+function startQuiz(){
+  quizList=shuffle(COUNTRIES);
+  quizIdx=0;quizCorrectCount=0;quizWrongCount=0;
+  document.getElementById('quiz-total').textContent=quizList.length;
+  document.getElementById('quiz-final').classList.add('hidden');
+  document.getElementById('quiz-restart-btn').classList.add('hidden');
+  showQuestion();
+}
+
+function showQuestion(){
+  if(quizIdx>=quizList.length){showFinal();return;}
+  answered=false;
+  var c=quizList[quizIdx];
+  document.getElementById('quiz-current').textContent=quizIdx+1;
+  document.getElementById('quiz-progress-bar').style.width=(quizIdx/quizList.length*100)+'%';
+  document.getElementById('quiz-flag').textContent=c.flag;
+  document.getElementById('quiz-question').textContent='この国旗の国名は？';
+  document.getElementById('quiz-hint').textContent='ISO: '+c.code;
+  document.getElementById('quiz-result').classList.add('hidden');
+  document.getElementById('quiz-next-btn').classList.add('hidden');
+  document.getElementById('quiz-correct').textContent=quizCorrectCount;
+  document.getElementById('quiz-wrong').textContent=quizWrongCount;
+
+  // Generate 4 options (1 correct + 3 wrong)
+  var wrong=shuffle(COUNTRIES.filter(function(x){return x.code!==c.code;})).slice(0,3);
+  var opts=shuffle([c].concat(wrong));
+  var container=document.getElementById('quiz-options');
+  while(container.firstChild)container.removeChild(container.firstChild);
+  opts.forEach(function(opt){
+    var btn=document.createElement('button');
+    btn.className='bg-white border-2 border-gray-200 rounded-xl py-3 px-2 text-sm font-semibold text-gray-700 hover:border-blue-400 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-400 transition';
+    btn.textContent=opt.name;
+    btn.setAttribute('aria-label',opt.name+'を選択');
+    btn.addEventListener('click',function(){if(!answered)checkAnswer(opt.code===c.code,c,btn,container);});
+    container.appendChild(btn);
+  });
+}
+
+function checkAnswer(correct,c,selectedBtn,container){
+  answered=true;
+  var resultEl=document.getElementById('quiz-result');
+  if(correct){
+    quizCorrectCount++;
+    selectedBtn.className='bg-green-500 border-2 border-green-500 rounded-xl py-3 px-2 text-sm font-semibold text-white transition';
+    resultEl.textContent='正解！ 首都: '+c.capital;
+    resultEl.className='text-center text-lg font-bold mb-4 text-green-600';
+  }else{
+    quizWrongCount++;
+    selectedBtn.className='bg-red-500 border-2 border-red-500 rounded-xl py-3 px-2 text-sm font-semibold text-white transition';
+    // Highlight correct
+    var btns=container.querySelectorAll('button');
+    btns.forEach(function(b){if(b.textContent===c.name){b.className='bg-green-500 border-2 border-green-500 rounded-xl py-3 px-2 text-sm font-semibold text-white transition';}});
+    resultEl.textContent='不正解。正解: '+c.flag+' '+c.name+' (首都: '+c.capital+')';
+    resultEl.className='text-center text-sm font-semibold mb-4 text-red-600';
+  }
+  resultEl.classList.remove('hidden');
+  document.getElementById('quiz-correct').textContent=quizCorrectCount;
+  document.getElementById('quiz-wrong').textContent=quizWrongCount;
+  container.querySelectorAll('button').forEach(function(b){b.disabled=true;});
+  document.getElementById('quiz-next-btn').classList.remove('hidden');
+}
+
+function showFinal(){
+  var optEl=document.getElementById('quiz-options');
+  while(optEl.firstChild)optEl.removeChild(optEl.firstChild);
+  document.getElementById('quiz-card').classList.add('hidden');
+  document.getElementById('quiz-result').classList.add('hidden');
+  document.getElementById('quiz-next-btn').classList.add('hidden');
+  var finalEl=document.getElementById('quiz-final');
+  finalEl.classList.remove('hidden');
+  var pct=Math.round(quizCorrectCount/quizList.length*100);
+  document.getElementById('quiz-final-score').textContent=quizCorrectCount+' / '+quizList.length+' 正解（'+pct+'%）';
+  var msg='';
+  if(pct>=90)msg='素晴らしい！地理マスターです！';
+  else if(pct>=70)msg='よくできました！';
+  else if(pct>=50)msg='まずまずです。もう一度挑戦してみましょう！';
+  else msg='もっと練習が必要です。頑張りましょう！';
+  document.getElementById('quiz-final-msg').textContent=msg;
+  document.getElementById('quiz-restart-btn').classList.remove('hidden');
+  document.getElementById('quiz-progress-bar').style.width='100%';
+}
+
+document.getElementById('quiz-next-btn').addEventListener('click',function(){
+  quizIdx++;
+  document.getElementById('quiz-card').classList.remove('hidden');
+  showQuestion();
+});
+document.getElementById('quiz-restart-btn').addEventListener('click',function(){
+  document.getElementById('quiz-card').classList.remove('hidden');
+  startQuiz();
+});
+
+// Tab switching
+document.querySelectorAll('.tab-btn').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    var tab=btn.dataset.tab;
+    document.getElementById('tab-search').classList.toggle('hidden',tab!=='search');
+    document.getElementById('tab-quiz').classList.toggle('hidden',tab!=='quiz');
+    document.querySelectorAll('.tab-btn').forEach(function(b){
+      var active=b.dataset.tab===tab;
+      b.setAttribute('aria-selected',active?'true':'false');
+      if(active){b.classList.add('bg-white','shadow','text-blue-700');b.classList.remove('text-gray-500');}
+      else{b.classList.remove('bg-white','shadow','text-blue-700');b.classList.add('text-gray-500');}
+    });
+    if(tab==='quiz')startQuiz();
+  });
+});
+
+renderGrid(COUNTRIES);
+})();
+</script>
+</body>
+</html>
